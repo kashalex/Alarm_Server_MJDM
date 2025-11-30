@@ -258,25 +258,33 @@ function usual(&$out) {
 public static function response($data,$id_user,$foto,$telegram_module,$patch='/var/www/html/out.jpg') {
 	$table_name='alarm_server_camera';
 	
+	// Log received data for debugging
+	DebMes("Received alarm event: ".json_encode($data));
+	
 //Выбираем из таблицы камер записи по полученному серийнику
 	$rec=SQLSelectOne("SELECT * FROM $table_name WHERE SERIALID='$data[SerialID]'");	
 // Проверяем на наличие записей		
-	if (!$rec[SERIALID])
+	if (!$rec['SERIALID'])
 	{
-// Если нет таких записей, то надо эту камеру добавить в базу.
-	DebMes("Такой камеры нет в базе ". $table_name.count($res));
-	$title="NoName";	
-	//$Record = Array();
-	//$Record['SERIALID'] = $data[SerialID];
-	//$Record['ADRESS'] = $data[Address];
-	//$Record['PLACE'] = "Надо изменить на свое";
-	//$Record['ID']=SQLInsert($table_name, $Record);
+		// Если нет таких записей, то автоматически добавляем эту камеру в базу
+		DebMes("Camera not found in database, auto-registering: SerialID=" . $data['SerialID']);
+		$Record = Array();
+		$Record['SERIALID'] = $data['SerialID'];
+		$Record['ADRESS'] = $data['Address'];
+		$Record['PLACE'] = "Camera_" . substr($data['SerialID'], -8); // Auto-generated name from last 8 chars of SerialID
+		$Record['TITLE'] = "Auto-registered camera";
+		$Record['ID'] = SQLInsert($table_name, $Record);
+		
+		DebMes("Camera auto-registered with ID=" . $Record['ID'] . ", Please update camera name and location in admin panel");
+		
+		$title = $Record['PLACE'];
+		$rtsp = '';
 	}
 	else
 	{
-// Если запись есть, значит и камера с таким серийником есть, забираем название месторасположения и добавляем в событие.
-	$title=$rec[PLACE];
-	$rtsp=$rec[RTSP];	
+		// Если запись есть, значит и камера с таким серийником есть, забираем название месторасположения и добавляем в событие.
+		$title=$rec['PLACE'];
+		$rtsp=$rec['RTSP'];	
 	}	
 
 // отправка в телеграмм, надо настроить динамическое присвоение ID пользователя.	
@@ -346,6 +354,7 @@ alarm_server -
  alarm_server_camera: SERIALID varchar(255) NOT NULL DEFAULT ''
  alarm_server_camera: ADRESS varchar(255) NOT NULL DEFAULT ''
  alarm_server_camera: IP varchar(15) NOT NULL DEFAULT ''
+ alarm_server_camera: RTSP varchar(255) NOT NULL DEFAULT ''
  alarm_server_camera: LINKED_OBJECT varchar(100) NOT NULL DEFAULT ''
  alarm_server_camera: LINKED_PROPERTY varchar(100) NOT NULL DEFAULT ''
  alarm_server_camera: LINKED_METHOD varchar(100) NOT NULL DEFAULT ''
